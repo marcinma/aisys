@@ -1,0 +1,5 @@
+agno==3.3.2        # sprawdzone z tą wersją; API Agno zmienia się między wersjami
+openai             # wymagane przez agno.models.ollama
+ollama
+anthropic
+pyyaml

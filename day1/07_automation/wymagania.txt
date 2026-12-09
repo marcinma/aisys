@@ -1,0 +1,1 @@
+Pojedynczy pod z kontenerem nginx na standardowym porcie
