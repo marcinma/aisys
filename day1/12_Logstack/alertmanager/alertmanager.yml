@@ -1,0 +1,12 @@
+route:
+  receiver: ai-alert-receiver
+  group_by: [alertname, service]
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 10m
+
+receivers:
+  - name: ai-alert-receiver
+    webhook_configs:
+      - url: http://alert-receiver:5001/alert
+        send_resolved: true

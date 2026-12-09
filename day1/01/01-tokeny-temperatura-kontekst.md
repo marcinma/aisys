@@ -37,6 +37,8 @@ r = requests.post("http://localhost:11434/api/generate",
 print("tokeny wejścia:", r["prompt_eval_count"], "| tokeny wyjścia:", r["eval_count"])
 print(r["response"])
 ```
+
+
 **Claude (API)** – użyj endpointu do liczenia tokenów:
 ```python
 # tokens_claude.py
@@ -50,6 +52,7 @@ print("tokeny wejścia (Claude):", count.input_tokens)
 **Claude Code:** 
 
 `cat sample.log | claude -p "Podsumuj ten log w 1 zdaniu"` 
+
 `claude /cost` 
 
 

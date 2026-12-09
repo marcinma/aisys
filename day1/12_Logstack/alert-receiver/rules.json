@@ -1,0 +1,33 @@
+{
+  "_comment": "Rules for alert classification and actions. Edit here, not in code.",
+  "environment": "DEV",
+  "critical_services": ["demo-app"],
+  "severity_to_priority": {
+    "critical": "P2",
+    "warning": "P3",
+    "info": "P4"
+  },
+  "critical_service_bonus": {
+    "critical": "P1"
+  },
+  "escalate_after_repeats": 3,
+  "repeat_window_seconds": 1800,
+  "dedup_seconds": 300,
+  "runbooks": {
+    "restart_container": {
+      "description": "Restart the container of the service",
+      "target_from_label": "service",
+      "auto_allowed": true
+    },
+    "collect_logs": {
+      "description": "Collect ERROR logs from Loki for the last 10 minutes and add them to the notification",
+      "auto_allowed": true
+    },
+    "collect_metrics": {
+      "description": "Collect p95 latency per path from Prometheus and add it to the notification",
+      "auto_allowed": true
+    }
+  },
+  "container_allowlist": ["demo-app"],
+  "auto_action_environments": ["DEV", "TEST"]
+}

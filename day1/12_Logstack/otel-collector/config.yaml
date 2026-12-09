@@ -1,0 +1,45 @@
+# OpenTelemetry Collector: reads demo-app log file and receives OTLP,
+# then sends logs to Loki (Loki 3.x has a native OTLP endpoint /otlp).
+receivers:
+  filelog:
+    include: [/var/log/demo/*.log]
+    start_at: beginning
+    operators:
+      - type: json_parser
+        parse_from: body
+        severity:
+          parse_from: attributes.level
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch: {}
+  resource/demo:
+    attributes:
+      - key: service.name
+        value: demo-app
+        action: upsert
+      - key: deployment.environment
+        value: dev
+        action: upsert
+
+exporters:
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
+  debug:
+    verbosity: basic
+
+service:
+  pipelines:
+    logs/file:
+      receivers: [filelog]
+      processors: [resource/demo, batch]
+      exporters: [otlphttp/loki]
+    logs/otlp:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlphttp/loki, debug]

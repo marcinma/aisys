@@ -7,7 +7,6 @@
 kubectl version --client        # + opcjonalnie: kubeconform
 docker run --rm nginx:1.27 nginx -v
 terraform -version
-pip install pyyaml
 ```
 
 
@@ -31,6 +30,16 @@ claude -p "$(cat wymagania.txt)" > claude.yaml
 ## Krok 2 – Walidacja i automatyczna poprawka
 
 ### Przykład
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+pip install pyyaml requests
+```
+
+```sh
+cat deployment.yaml | docker run -i --rm stackrox/kube-linter lint -
+```
+
 ```python
 # validate_loop.py
 import subprocess, sys, yaml, requests, os
@@ -44,8 +53,15 @@ def validate(text):
     kinds = {d.get("kind") for d in docs}
     missing = {"Deployment", "Service", "PodDisruptionBudget"} - kinds
     if missing: return f"Brakuje obiektów: {missing}"
-    r = subprocess.run(["kubectl",  "apply","--validate=false", "--dry-run=client", "-f", "-"], input=text, text=True, capture_output=True)
-    return None if r.returncode == 0 else r.stderr
+    r = subprocess.run(
+        ["docker", "run", "-i", "--rm", "stackrox/kube-linter", "lint", "-"],
+        input=text,
+        text=True,
+        capture_output=True,
+    )
+    if r.returncode == 0:
+        return None
+    return (r.stdout + r.stderr).strip()
 
 def ask(prompt):
     r = requests.post("http://localhost:11434/api/generate",

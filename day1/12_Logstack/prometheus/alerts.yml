@@ -1,0 +1,39 @@
+groups:
+  - name: demo-app
+    rules:
+      - alert: DemoAppDown
+        expr: up{job="demo-app"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          service: demo-app
+          team: ops
+        annotations:
+          summary: "demo-app is not reachable"
+          runbook: "restart_container"
+
+      - alert: DemoAppHighErrorRate
+        expr: |
+          sum(rate(demo_requests_total{status=~"5.."}[1m]))
+            / sum(rate(demo_requests_total[1m])) > 0.2
+        for: 1m
+        labels:
+          severity: warning
+          service: demo-app
+          team: ops
+        annotations:
+          summary: "More than 20% of requests fail (5xx)"
+          runbook: "collect_logs"
+
+      - alert: DemoAppHighLatencyP95
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(demo_request_duration_seconds_bucket[2m]))) > 1
+        for: 2m
+        labels:
+          severity: warning
+          service: demo-app
+          team: ops
+        annotations:
+          summary: "p95 latency is above 1 second"
+          runbook: "collect_metrics"

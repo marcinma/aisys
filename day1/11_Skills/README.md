@@ -1,3 +1,9 @@
+# SKill
+
+- `name` i `description` w nagłówku decydują, **kiedy** agent użyje skilla. Opis musi mówić „co robi” i „kiedy użyć”.
+- Treść `SKILL.md` mówi, **jak** wykonać zadanie: zasady, kroki, format wyniku, znane wzorce.
+- Skrypty robią część deterministyczną, np. zbierają dane. Model interpretuje wynik i pisze raport.
+
 ```sh
 claude -p "/k8syml Create pod with image nginx:1.27.3 " --permission-mode acceptEdits
 ```

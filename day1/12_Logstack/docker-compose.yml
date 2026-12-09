@@ -1,0 +1,130 @@
+# Workshop lab stack - DEV only (local machine).
+#
+#   docker compose up -d                 # base stack, no LLM
+#   docker compose --profile llm up -d   # + local LLM (Ollama)
+#   python verify.py                     # check that everything works
+#
+# Ports on localhost:
+#   3000 Grafana (admin/admin)   9090 Prometheus   9093 Alertmanager
+#   3100 Loki                    8025 Mailpit UI    8000 demo-app
+#   8081 WildFly (JBoss)         5001 alert-receiver
+#   4317/4318 OTLP               11434 Ollama (profile llm)
+
+name: ai-ops-lab
+
+services:
+  demo-app:
+    image: ${PYTHON_IMAGE}
+    container_name: demo-app
+    command: ["python", "-u", "/app/app.py"]
+    volumes:
+      - ./demo-app:/app:ro
+      - demo-logs:/var/log/demo
+    ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  loadgen:
+    image: ${PYTHON_IMAGE}
+    container_name: loadgen
+    command: ["python", "-u", "/app/loadgen.py", "--mode", "normal"]
+    working_dir: /app
+    volumes:
+      - ./demo-app:/app:ro
+    depends_on: [demo-app]
+    restart: unless-stopped
+
+  jboss:
+    image: ${WILDFLY_IMAGE}
+    container_name: jboss
+    ports: ["8081:8080"]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/jboss/wildfly/bin/jboss-cli.sh --connect --commands=':read-attribute(name=server-state)' | grep -q running"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+
+  otel-collector:
+    image: ${OTELCOL_IMAGE}
+    container_name: otel-collector
+    command: ["--config=/etc/otelcol/config.yaml"]
+    user: "0"   # lab only: read log files written by root in demo-app
+    volumes:
+      - ./otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+      - demo-logs:/var/log/demo:ro
+    ports: ["4317:4317", "4318:4318"]
+    depends_on: [loki]
+    restart: unless-stopped
+
+  loki:
+    image: ${LOKI_IMAGE}
+    container_name: loki
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    ports: ["3100:3100"]
+    restart: unless-stopped
+
+  prometheus:
+    image: ${PROMETHEUS_IMAGE}
+    container_name: prometheus
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports: ["9090:9090"]
+    restart: unless-stopped
+
+  alertmanager:
+    image: ${ALERTMANAGER_IMAGE}
+    container_name: alertmanager
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml"]
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports: ["9093:9093"]
+    restart: unless-stopped
+
+  alert-receiver:
+    image: ${PYTHON_IMAGE}
+    container_name: alert-receiver
+    command: ["python", "-u", "/app/receiver.py"]
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT}
+      AUTO_ACTIONS: ${AUTO_ACTIONS}
+      LLM_BASE_URL: ${LLM_BASE_URL}
+      LLM_MODEL: ${LLM_MODEL}
+    volumes:
+      - ./alert-receiver:/app:ro
+      - receiver-data:/data
+    ports: ["5001:5001"]
+    depends_on: [mailpit]
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  grafana:
+    image: ${GRAFANA_IMAGE}
+    container_name: grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin   # lab only - never like this on TEST/PROD
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3000:3000"]
+    depends_on: [loki, prometheus]
+    restart: unless-stopped
+
+  mailpit:
+    image: ${MAILPIT_IMAGE}
+    container_name: mailpit
+    ports: ["8025:8025", "1025:1025"]
+    restart: unless-stopped
+
+
+volumes:
+  demo-logs:
+  receiver-data:
