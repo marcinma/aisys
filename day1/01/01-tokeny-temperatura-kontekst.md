@@ -9,6 +9,8 @@ ollama pull llama3.2          # mały model, działa na laptopie
 ollama pull qwen2.5:7b        # opcjonalnie, mocniejszy model
 
 # Python
+python3 -m venv .venv
+source .venv/bin/activate
 python -m pip install requests anthropic
 
 
