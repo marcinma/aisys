@@ -1,0 +1,21 @@
+services:
+  markitdown:
+    build:
+      context: ./markitdown
+    container_name: markitdown
+    volumes:
+      - /data:/data
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+    gpus: all
+    environment:
+    - OLLAMA_KEEP_ALIVE=24h
+
+volumes:
+  ollama_data:
